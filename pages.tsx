@@ -515,29 +515,29 @@ export function Reports() {
   const cats = spendByCategory(txs, book);
   const accts = spendByAccount(txs, book);
   const long = range.from.startsWith('0000') || range.to.startsWith('9999') ? true : daysBetween(range.from, range.to) > 62;
-  const buckets = makeBuckets(range, long ? 'month' : 'week', book, txs);
-  const months = makeBuckets({ ...range, from: '0000-01-01', to: '9999-12-31', empty: false }, 'month', book, all).slice(-12);
+  const hasCycles = getCycles(book).length > 0;
+  const buckets = makeBuckets(range, long ? (hasCycles ? 'cycle' : 'month') : 'week', book, txs);
+  const months = makeBuckets({ ...range, from: '0000-01-01', to: '9999-12-31', empty: false }, hasCycles ? 'cycle' : 'month', book, all).slice(-12);
   const top = txs.filter(t => t.type === 'expense').sort((a, b) => b.amount - a.amount).slice(0, 10);
   const is = (type: string) => (t: Tx) => t.type === type;
   const insights = useMemo(() => buildInsights(book, filters, range), [book, filters, range]);
   return (
     <>
       <div className="card filter-card"><FilterBar /></div>
-      <p className="note pad">Showing {range.label}. Comparisons across cycles and months use every period, with the other filters applied.</p>
+      <p className="note pad">Showing {range.label}. Comparisons across salary cycles use every cycle, with the other filters applied.</p>
       <DailyAverage />
       {insights.length > 0 && <Panel title="What stands out"><ul className="insights">{insights.map((i, k) => <li key={k} className={i.tone}>{i.text}</li>)}</ul></Panel>}
       <div className="grid two">
         <Panel title="Spending by category">{cats.length ? <HBars items={cats} /> : <Empty title="No expenses" body="Nothing was spent in this period with these filters." />}</Panel>
         <Panel title="Spending by account">{accts.length ? <HBars items={accts} /> : <Empty title="No expenses" body="Nothing was spent in this period with these filters." />}</Panel>
-         <Panel title="Income vs expenses" note={long ? 'By month' : 'By week'}>
+         <Panel title="Income vs expenses" note={long ? (hasCycles ? 'By salary cycle' : 'By month') : 'By week'}>
           {buckets.length ? <BarChart labels={buckets.map(b => b.label)} series={[{ name: 'Income', color: 'var(--pos)', values: buckets.map(b => sumIn(txs, b, is('income'))) }, { name: 'Expenses', color: 'var(--neg)', values: buckets.map(b => sumIn(txs, b, is('expense'))) }]} /> : <Empty title="Nothing to compare" body="Record income and expenses to see them side by side." />}
         </Panel>
-        <Panel title="Savings trend" note="By month, all time">
+        <Panel title="Savings trend" note={hasCycles ? 'By salary cycle, all time' : 'By month, all time'}>
           {all.some(is('savings')) ? <BarChart labels={months.map(b => b.label)} series={[{ name: 'Savings', color: 'var(--accent)', values: months.map(b => sumIn(all, b, is('savings'))) }]} /> : <Empty title="No savings recorded" body="Record a Savings transaction to start the trend." />}
         </Panel>
       </div>
       <Panel title="Salary-cycle comparison" className="flush-body"><PeriodTable mode="cycle" /></Panel>
-      <Panel title="Monthly comparison" className="flush-body"><PeriodTable mode="month" /></Panel>
       <div className="grid two">
         <Panel title="Top expenses" note="Largest single payments in this period">
           {top.length ? <ol className="rank">{top.map(t => <li key={t.id}><span>{t.description}<em>{fmtDate(t.date)}, {catOf(book, t.categoryId).name}, {accOf(book, t.accountId)?.name}</em></span><b className="num">{fmtMoney(t.amount)}</b></li>)}</ol> : <Empty title="No expenses" body="The biggest payments will be listed here." />}
